@@ -22,14 +22,6 @@ export default {
     'helmet',
     '@anthropic-ai/sdk',
   ],
-  // pdfkit reads its font files at run time.
-  outputFileTracingIncludes: {
-    '/api/[...path]': [
-      './node_modules/pdfkit/js/data/**',
-      '../server/node_modules/pdfkit/js/data/**',
-      '../node_modules/pdfkit/js/data/**',
-    ],
-  },
   async rewrites() {
     if (process.env.VERCEL) return [];
     return [{ source: '/api/:path*', destination: `${apiUrl}/api/:path*` }];
