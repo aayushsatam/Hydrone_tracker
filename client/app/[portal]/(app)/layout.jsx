@@ -11,7 +11,6 @@ import { Clock } from '@/components/clock';
 import { ChangePassword } from '@/components/change-password';
 import { BrandLoader } from '@/components/brand/loader';
 import { SectionMark } from '@/components/section-mark';
-import { ThemeToggle } from '@/components/theme-toggle';
 import { MeetingReminders } from '@/components/meeting-reminders';
 import { Reminders } from '@/components/reminders';
 import { Loading } from '@/components/shared';
@@ -127,7 +126,6 @@ export default function AppLayout({ children }) {
   if (user?.mustChangePassword) {
     return (
       <main className="relative grid min-h-dvh place-items-center p-6">
-        <ThemeToggle className="absolute top-4 right-5" />
         <div className="w-full max-w-md space-y-5 rounded-3xl bg-surface p-8 ring-1 ring-edge backdrop-blur-xl">
           <LogoMark className="size-12" />
           <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
@@ -221,7 +219,6 @@ export default function AppLayout({ children }) {
                 <LogoMark className="size-7 md:hidden" />
                 <Clock />
                 <SectionMark admin={portal === 'boss'} className="max-md:hidden" />
-                <ThemeToggle className="ml-auto" />
               </div>
               <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
                 {isChannel ? (

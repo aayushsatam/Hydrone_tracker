@@ -9,6 +9,7 @@
     "demo": "node src/demo.js",
     "send-test": "node src/sendTest.js",
     "seed:online": "node src/seedOnline.js",
+    "create:boss": "node src/createBoss.js",
     "reset:demo-password": "node src/resetDemoPassword.js",
     "relay": "node src/whatsappRelay.js",
     "db:generate": "drizzle-kit generate",

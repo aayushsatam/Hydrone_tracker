@@ -14,6 +14,7 @@ const assignmentsRouter = require('./routes/assignments');
 const workMeetingsRouter = require('./routes/workMeetings');
 const employeesRouter = require('./routes/employees');
 const cronRouter = require('./routes/cron');
+const workflowRouter = require('./routes/workflow');
 const { requireAuth } = require('./middleware/auth');
 const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
@@ -54,6 +55,7 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
     meetingsRouter,
     recordsRouter,
     feedRouter,
+    workflowRouter,
   );
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(errorHandler);

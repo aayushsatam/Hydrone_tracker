@@ -465,6 +465,46 @@ const reminderLogs = pgTable(
   (t) => [uniqueIndex('reminder_logs_key_key').on(t.key)],
 );
 
+// One step of a project's workflow: which team does what, by when. Steps that
+// share a `stage` run side by side with one deadline; stages run left to right.
+const workflowNodes = pgTable(
+  'workflow_nodes',
+  {
+    id: id(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    // The step this one follows; null for the first steps. Routes branch from here.
+    parentId: uuid('parent_id').references(() => workflowNodes.id, { onDelete: 'set null' }),
+    // Extra steps this one follows when routes were joined into one: [id, ...].
+    joinParentIds: jsonb('join_parent_ids')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    stage: integer('stage').notNull(), // steps before it on its route: 0, 1, 2 ...
+    position: integer('position').notNull().default(0), // order inside a stage
+    team: text('team').notNull(), // a key from services/teams.js
+    title: text('title').notNull(), // the job to be done
+    details: text('details').notNull().default(''),
+    // [{ text, done }]
+    tasks: jsonb('tasks')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    deadline: text('deadline').notNull(), // YYYY-MM-DD in the project's time zone
+    status: text('status').notNull().default('pending'),
+    // Days this step has slipped in total, and the latest reason given.
+    delayedDays: integer('delayed_days').notNull().default(0),
+    delayReason: text('delay_reason').notNull().default(''),
+    completedAt: ts('completed_at'),
+    createdBy: uuid('created_by').references(() => users.id),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('workflow_nodes_project_stage_idx').on(t.projectId, t.stage, t.position),
+    check('workflow_nodes_status_chk', oneOf(t.status, ['pending', 'in_progress', 'done'])),
+  ],
+);
+
 module.exports = {
   users,
   projects,
@@ -482,4 +522,5 @@ module.exports = {
   outboxMessages,
   relayStatus,
   reminderLogs,
+  workflowNodes,
 };

@@ -3,21 +3,10 @@
 import { Suspense, useState } from 'react';
 import Link, { usePortalRouter } from '@/components/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import {
-  CalendarClock,
-  CalendarDays,
-  Check,
-  Download,
-  FileDown,
-  Flag,
-  Hash,
-  Info,
-  Pencil,
-  X,
-} from 'lucide-react';
+import { Check, Download, FileDown, Flag, Hash, Info, Pencil, X } from 'lucide-react';
 import { AssignTask } from '@/components/assign-task';
 import { Feed } from '@/components/feed';
-import { Facts, InfoPill, Roadmap } from '@/components/project-overview';
+import { Facts, Roadmap } from '@/components/project-overview';
 import { ProjectSetup } from '@/components/project-setup';
 import {
   Confirm,
@@ -30,10 +19,10 @@ import {
   useLoad,
 } from '@/components/shared';
 import { SignCard, SignatureList } from '@/components/signing';
-import { TaskRow } from '@/components/task-row';
 import { Team } from '@/components/team';
 import { TeamMeeting } from '@/components/team-meeting';
 import { UpcomingMeetings } from '@/components/upcoming-meetings';
+import { Workflow } from '@/components/workflow';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -45,15 +34,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import {
-  PROJECT_STATUS,
-  TASK_STATUS,
-  formatDateTime,
-  formatDay,
-  hasStarted,
-  meetingStatus,
-} from '@/lib/labels';
-import { useWorkspace } from '@/lib/workspace';
+import { PROJECT_STATUS, formatDateTime, meetingStatus } from '@/lib/labels';
 
 const TAB_STYLE =
   'rounded-full px-6 text-sm data-active:bg-primary data-active:text-primary-foreground data-active:shadow-md data-active:shadow-primary/30 data-active:ring-0 dark:data-active:bg-primary dark:data-active:text-primary-foreground';
@@ -169,84 +150,16 @@ function MeetingList({ projectId, meetings }) {
   ));
 }
 
-function TaskBoard({ projectId, tasks, myRole, done }) {
-  const { user } = useAuth();
-  const [mineOnly, setMineOnly] = useState(false);
-  const shown = tasks.filter((t) => !mineOnly || t.assigneeId?._id === user.id);
-  return (
-    <div className="space-y-5">
-      <div className="flex w-fit rounded-full border border-line bg-surface p-1">
-        {[
-          [false, 'Everyone'],
-          [true, 'Only mine'],
-        ].map(([value, label]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={mineOnly === value}
-            onClick={() => setMineOnly(value)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-              mineOnly === value
-                ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30'
-                : 'text-brand-6 hover:text-foreground'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {shown.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-edge p-8 text-center text-brand-6">
-          No tasks yet.
-        </p>
-      )}
-      {Object.entries(TASK_STATUS).map(([status, label]) => {
-        const group = shown.filter((t) => t.status === status);
-        if (!group.length) return null;
-        return (
-          <section key={status} className="space-y-2.5">
-            <h2 className="flex items-center gap-2 text-xs font-bold tracking-wide text-brand-6 uppercase">
-              {label}
-              <span className="rounded-full bg-brand-3/25 px-2 py-0.5 text-xs text-brand-6">
-                {group.length}
-              </span>
-            </h2>
-            {group.map((task) => (
-              <TaskRow
-                key={task._id}
-                task={task}
-                projectId={projectId}
-                canEdit={
-                  !done &&
-                  Boolean(myRole) &&
-                  (myRole === 'lead' || task.assigneeId?._id === user.id)
-                }
-                onChange={() => {}}
-              />
-            ))}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
 function Channel() {
   const { projectId } = useParams();
   const requested = useSearchParams().get('tab');
   const router = usePortalRouter();
   const { user } = useAuth();
-  const { tasks: myTasks } = useWorkspace();
   const base = `/projects/${projectId}`;
   const { data, error, reload } = useLoad(async () => {
-    const [detail, meetings, actions] = await Promise.all([
-      api(base),
-      api(`${base}/meetings`),
-      api(`${base}/actions`),
-    ]);
-    return { ...detail, ...meetings, ...actions };
-    // `myTasks` changes after any task update, which reloads the task list.
-  }, [base, myTasks]);
+    const [detail, meetings] = await Promise.all([api(base), api(`${base}/meetings`)]);
+    return { ...detail, ...meetings };
+  }, [base]);
   const action = useAction();
 
   if (!data) {
@@ -256,14 +169,13 @@ function Channel() {
       </div>
     );
   }
-  const { project, members, myRole, meetings, actionItems } = data;
+  const { project, members, myRole, meetings } = data;
   const { status } = project;
   const isLead = myRole === 'lead';
   const isActive = status === 'active';
   const mustSign =
     status === 'pending_signatures' && project.pendingSignerIds.includes(user.id);
   const canAssign = isActive && ['lead', 'member'].includes(myRole);
-  const next = meetings.find((m) => m.status === 'scheduled' && !hasStarted(m));
   const hasMeetings = project.signedVersions.length > 0;
   const isBoss = user.globalRole === 'admin' || user.canAssignWork;
   const canSchedule =
@@ -272,7 +184,7 @@ function Channel() {
   const defaultTab = ['draft', 'pending_signatures'].includes(status)
     ? 'about'
     : 'updates';
-  const allowed = ['updates', 'about', 'tasks', ...(hasMeetings ? ['meetings'] : [])];
+  const allowed = ['updates', 'about', 'workflow', ...(hasMeetings ? ['meetings'] : [])];
   const tab = allowed.includes(requested) ? requested : defaultTab;
   const setTab = (value) => router.replace(`${base}?tab=${value}`, { scroll: false });
 
@@ -338,12 +250,18 @@ function Channel() {
             {!['active', 'completed'].includes(status) && (
               <Status {...PROJECT_STATUS[status]} />
             )}
-            <InfoPill icon={CalendarDays}>Due {formatDay(project.deadline)}</InfoPill>
-            {next && (
-              <InfoPill icon={CalendarClock}>
-                Next meeting {formatDateTime(next.scheduledAt)}
-              </InfoPill>
-            )}
+            <TabsList className="h-11 rounded-full p-1">
+              {[
+                ['updates', 'Updates'],
+                ['workflow', 'Workflow'],
+                ...(hasMeetings ? [['meetings', 'Meetings']] : []),
+                ['about', 'About'],
+              ].map(([value, label]) => (
+                <TabsTrigger key={value} value={value} className={TAB_STYLE}>
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-3">
             {isLead && isActive && (
@@ -398,33 +316,19 @@ function Channel() {
           </div>
         )}
 
-        <TabsList className="h-12 rounded-full p-1">
-          {[
-            ['updates', 'Updates'],
-            ['tasks', `Tasks (${actionItems.filter((t) => t.status !== 'done').length})`],
-            ...(hasMeetings ? [['meetings', 'Meetings']] : []),
-            ['about', 'About'],
-          ].map(([value, label]) => (
-            <TabsTrigger key={value} value={value} className={TAB_STYLE}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
         <ErrorNote error={error} />
       </header>
 
       <TabsContent value="updates" className="min-h-0 flex-1">
         <Feed projectId={projectId} canPost={Boolean(myRole)} />
       </TabsContent>
-      <TabsContent value="tasks" className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div className="mx-auto max-w-5xl">
-          <TaskBoard
-            projectId={projectId}
-            tasks={actionItems}
-            myRole={myRole}
-            done={status === 'completed'}
-          />
-        </div>
+      <TabsContent value="workflow" className="min-h-0 flex-1">
+        <Workflow
+          projectId={projectId}
+          project={project}
+          members={members}
+          canEdit={isLead && status !== 'completed'}
+        />
       </TabsContent>
       {hasMeetings && (
         <TabsContent
@@ -457,8 +361,11 @@ function Channel() {
           </div>
         </TabsContent>
       )}
-      <TabsContent value="about" className="min-h-0 flex-1 overflow-hidden px-6 py-4">
-        <div className="stagger mx-auto flex h-full w-full max-w-[1500px] flex-col gap-4">
+      <TabsContent
+        value="about"
+        className="min-h-0 flex-1 overflow-y-auto px-6 py-4 lg:overflow-hidden"
+      >
+        <div className="stagger mx-auto flex w-full max-w-[1500px] flex-col gap-4 lg:h-full">
           <div className="grid gap-4 lg:grid-cols-2">
             <Roadmap status={status} />
             <Facts
@@ -468,8 +375,8 @@ function Channel() {
               hasMeetings={hasMeetings}
             />
           </div>
-          <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2">
-            <div className="grid min-h-0 content-start gap-4 overflow-y-auto pr-1 sm:grid-cols-2">
+          <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+            <div className="grid auto-rows-max content-start gap-4 pr-1 sm:grid-cols-2 lg:min-h-0 lg:overflow-y-auto">
               <Agreement project={project} isLead={isLead} onChange={reload} />
               {status !== 'draft' && (
                 <SignatureList project={project} members={members} />
@@ -484,7 +391,7 @@ function Channel() {
                 </div>
               )}
             </div>
-            <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
+            <div className="space-y-4 pr-1 lg:min-h-0 lg:overflow-y-auto">
               <Team
                 project={project}
                 members={members}

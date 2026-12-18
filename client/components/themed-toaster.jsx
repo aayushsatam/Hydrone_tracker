@@ -1,6 +1,5 @@
 'use client';
 
-import { useTheme } from 'next-themes';
 import { Toaster } from 'sonner';
 
 /**
@@ -8,11 +7,10 @@ import { Toaster } from 'sonner';
  * The animation and the line are in globals.css under `.app-toast`.
  */
 export function ThemedToaster() {
-  const { resolvedTheme } = useTheme();
   return (
     <Toaster
       position="bottom-right"
-      theme={resolvedTheme === 'light' ? 'light' : 'dark'}
+      theme="light"
       duration={6000}
       visibleToasts={4}
       expand
