@@ -475,11 +475,15 @@ const workflowNodes = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     // The step this one follows; null for the first steps. Routes branch from here.
-    parentId: uuid('parent_id').references(() => workflowNodes.id, { onDelete: 'set null' }),
+    parentId: uuid('parent_id').references(() => workflowNodes.id, {
+      onDelete: 'set null',
+    }),
     // Extra steps this one follows when routes were joined into one: [id, ...].
     joinParentIds: jsonb('join_parent_ids')
       .notNull()
       .default(sql`'[]'::jsonb`),
+    // Steps of one deadline that are merged into a single line share this key.
+    mergeGroup: text('merge_group'),
     stage: integer('stage').notNull(), // steps before it on its route: 0, 1, 2 ...
     position: integer('position').notNull().default(0), // order inside a stage
     team: text('team').notNull(), // a key from services/teams.js
@@ -501,7 +505,10 @@ const workflowNodes = pgTable(
   },
   (t) => [
     index('workflow_nodes_project_stage_idx').on(t.projectId, t.stage, t.position),
-    check('workflow_nodes_status_chk', oneOf(t.status, ['pending', 'in_progress', 'done'])),
+    check(
+      'workflow_nodes_status_chk',
+      oneOf(t.status, ['pending', 'in_progress', 'done']),
+    ),
   ],
 );
 
